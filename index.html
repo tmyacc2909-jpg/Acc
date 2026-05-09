@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบบัญชีและปิดงบการเงิน</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', 'Sarabun', sans-serif; background-color: #f8fafc; }
+        .glass-card { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(10px); border: 1px solid rgba(226, 232, 240, 0.8); }
+        .tab-active { border-bottom: 2px solid #3b82f6; color: #3b82f6; }
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    </style>
+</head>
+<body class="text-slate-800">
+
+<div class="flex h-screen overflow-hidden">
+    <!-- Sidebar -->
+    <aside class="w-64 bg-slate-900 text-white flex-shrink-0 hidden md:flex flex-col">
+        <div class="p-6">
+            <h1 class="text-xl font-bold flex items-center gap-2">
+                <span class="p-2 bg-blue-600 rounded-lg">📊</span> AccuFlow
+            </h1>
+        </div>
+        <nav class="flex-1 px-4 space-y-2 py-4">
+            <button onclick="switchTab('dashboard')" class="w-full text-left px-4 py-3 rounded-xl hover:bg-slate-800 transition flex items-center gap-3 active-nav" id="btn-dashboard">
+                <span>🏠</span> แดชบอร์ด
+            </button>
+            <button onclick="switchTab('journal')" class="w-full text-left px-4 py-3 rounded-xl hover:bg-slate-800 transition flex items-center gap-3" id="btn-journal">
+                <span>📝</span> บันทึกรายวัน
+            </button>
+            <button onclick="switchTab('trial-balance')" class="w-full text-left px-4 py-3 rounded-xl hover:bg-slate-800 transition flex items-center gap-3" id="btn-trial-balance">
+                <span>⚖️</span> งบทดลอง
+            </button>
+            <button onclick="switchTab('financial-reports')" class="w-full text-left px-4 py-3 rounded-xl hover:bg-slate-800 transition flex items-center gap-3" id="btn-financial-reports">
+                <span>📑</span> งบการเงิน
+            </button>
+        </nav>
+        <div class="p-6 text-xs text-slate-500 border-t border-slate-800">
+            Version 1.0.0 &copy; 2024
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 overflow-y-auto relative">
+        <header class="sticky top-0 z-10 glass-card px-8 py-4 flex justify-between items-center">
+            <h2 id="page-title" class="text-xl font-semibold">แดชบอร์ดภาพรวม</h2>
+            <div class="flex items-center gap-4">
+                <button onclick="resetData()" class="text-sm text-red-500 hover:bg-red-50 px-3 py-1 rounded-lg transition">ล้างข้อมูลทั้งหมด</button>
+                <div class="flex items-center gap-2">
+                    <span class="w-8 h-8 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center font-bold text-xs">AD</span>
+                    <span class="text-sm font-medium">Admin User</span>
+                </div>
+            </div>
+        </header>
+
+        <div class="p-8 max-w-7xl mx-auto">
+            <section id="tab-dashboard" class="space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="glass-card p-6 rounded-2xl shadow-sm border-l-4 border-emerald-500">
+                        <p class="text-sm text-slate-500 font-medium">สินทรัพย์รวม</p>
+                        <h3 class="text-3xl font-bold mt-1" id="stat-assets">฿0.00</h3>
+                    </div>
+                    <div class="glass-card p-6 rounded-2xl shadow-sm border-l-4 border-amber-500">
+                        <p class="text-sm text-slate-500 font-medium">หนี้สินรวม</p>
+                        <h3 class="text-3xl font-bold mt-1" id="stat-liabilities">฿0.00</h3>
+                    </div>
+                    <div class="glass-card p-6 rounded-2xl shadow-sm border-l-4 border-blue-500">
+                        <p class="text-sm text-slate-500 font-medium">กำไร(ขาดทุน)สะสม</p>
+                        <h3 class="text-3xl font-bold mt-1" id="stat-profit">฿0.00</h3>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="glass-card p-6 rounded-2xl shadow-sm">
+                        <h4 class="font-semibold mb-4">รายได้ vs ค่าใช้จ่าย</h4>
+                        <canvas id="mainChart" height="200"></canvas>
+                    </div>
+                    <div class="glass-card p-6 rounded-2xl shadow-sm overflow-hidden">
+                        <h4 class="font-semibold mb-4">รายการล่าสุด</h4>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="text-xs text-slate-400 uppercase bg-slate-50">
+                                    <tr>
+                                        <th class="px-4 py-2">วันที่</th>
+                                        <th class="px-4 py-2">คำอธิบาย</th>
+                                        <th class="px-4 py-2 text-right">จำนวนเงิน</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="recent-transactions-list">
+                                    <!-- Rows added by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="tab-journal" class="hidden space-y-6">
+                <div class="glass-card p-6 rounded-2xl shadow-sm">
+                    <h4 class="font-semibold mb-4">เพิ่มรายการสมุดรายวัน</h4>
+                    <form id="journal-form" class="space-y-4">
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <div class="md:col-span-1">
+                                <label class="block text-xs font-medium text-slate-500 mb-1">วันที่</label>
+                                <input type="date" id="j-date" required class="w-full p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                            <div class="md:col-span-3">
+                                <label class="block text-xs font-medium text-slate-500 mb-1">คำอธิบายรายการ</label>
+                                <input type="text" id="j-desc" required placeholder="เช่น จ่ายค่าเช่าสำนักงาน, รับเงินสดจากการขาย" class="w-full p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                        </div>
+                        
+                        <div id="journal-rows" class="space-y-3">
+                            <!-- Dynamic rows for DR/CR -->
+                            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end bg-slate-50 p-4 rounded-xl journal-row">
+                                <div class="md:col-span-2">
+                                    <label class="block text-xs font-medium text-slate-500 mb-1">ผังบัญชี</label>
+                                    <select class="account-select w-full p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none">
+                                        <!-- Options added by JS -->
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 mb-1">เดบิต (Dr.)</label>
+                                    <input type="number" step="0.01" class="dr-input w-full p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="0.00">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 mb-1">เครดิต (Cr.)</label>
+                                    <input type="number" step="0.01" class="cr-input w-full p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="0.00">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-between items-center pt-4 border-t">
+                            <div class="text-sm">
+                                <span id="balance-check" class="font-medium text-red-500">ยอดไม่สมดุล: Dr. 0.00 | Cr. 0.00</span>
+                            </div>
+                            <div class="flex gap-2">
+                                <button type="button" onclick="addJournalRow()" class="px-4 py-2 text-sm bg-slate-200 hover:bg-slate-300 rounded-xl transition">เพิ่มแถวบัญชี</button>
+                                <button type="submit" id="save-journal-btn" disabled class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-md transition disabled:opacity-50">บันทึกบัญชี</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="glass-card p-6 rounded-2xl shadow-sm">
+                    <h4 class="font-semibold mb-4">ประวัติการบันทึก</h4>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-xs text-slate-400 uppercase bg-slate-50">
+                                <tr>
+                                    <th class="px-4 py-3">วันที่</th>
+                                    <th class="px-4 py-3">เลขที่รายการ</th>
+                                    <th class="px-4 py-3">ชื่อบัญชี</th>
+                                    <th class="px-4 py-3 text-right">เดบิต</th>
+                                    <th class="px-4 py-3 text-right">เครดิต</th>
+                                    <th class="px-4 py-3">คำอธิบาย</th>
+                                    <th class="px-4 py-3">จัดการ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="journal-history"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="tab-trial-balance" class="hidden space-y-6">
+                <div class="glass-card p-6 rounded-2xl shadow-sm">
+                    <div class="flex justify-between items-center mb-6">
+                        <h4 class="font-semibold italic uppercase tracking-wider">Trial Balance (งบทดลอง)</h4>
+                        <span class="text-sm text-slate-500">ณ วันที่ <span id="tb-date-display">...</span></span>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="bg-slate-900 text-white">
+                                    <th class="px-4 py-3 text-left rounded-tl-xl">รหัสบัญชี</th>
+                                    <th class="px-4 py-3 text-left">ชื่อบัญชี</th>
+                                    <th class="px-4 py-3 text-right">เดบิต (Dr.)</th>
+                                    <th class="px-4 py-3 text-right rounded-tr-xl">เครดิต (Cr.)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tb-body" class="divide-y divide-slate-100">
+                                <!-- Generated by JS -->
+                            </tbody>
+                            <tfoot class="bg-slate-50 font-bold border-t-2 border-slate-200">
+                                <tr>
+                                    <td colspan="2" class="px-4 py-3 text-center">รวมทั้งสิ้น</td>
+                                    <td id="tb-total-dr" class="px-4 py-3 text-right text-blue-600">0.00</td>
+                                    <td id="tb-total-cr" class="px-4 py-3 text-right text-blue-600">0.00</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="tab-financial-reports" class="hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <!-- Income Statement -->
+                    <div class="glass-card p-8 rounded-2xl shadow-sm border-t-4 border-blue-600">
+                        <div class="text-center mb-8">
+                            <h3 class="text-xl font-bold uppercase">งบกำไรขาดทุน</h3>
+                            <p class="text-sm text-slate-500">สำหรับรอบระยะเวลาบัญชี</p>
+                        </div>
+                        <div class="space-y-4">
+                            <h5 class="font-bold border-b pb-1 text-blue-600 uppercase text-xs">รายได้ (Revenues)</h5>
+                            <div id="inc-rev-list" class="space-y-2"></div>
+                            <div class="flex justify-between font-bold pt-2 border-t text-sm">
+                                <span>รวมรายได้</span>
+                                <span id="inc-total-rev">0.00</span>
+                            </div>
+
+                            <h5 class="font-bold border-b pb-1 text-red-600 uppercase text-xs mt-6">ค่าใช้จ่าย (Expenses)</h5>
+                            <div id="inc-exp-list" class="space-y-2"></div>
+                            <div class="flex justify-between font-bold pt-2 border-t text-sm">
+                                <span>รวมค่าใช้จ่าย</span>
+                                <span id="inc-total-exp">0.00</span>
+                            </div>
+
+                            <div class="mt-10 p-4 bg-slate-900 text-white rounded-xl flex justify-between items-center">
+                                <span class="font-bold">กำไร (ขาดทุน) สุทธิ</span>
+                                <span id="inc-net-profit" class="text-xl font-bold">0.00</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Balance Sheet -->
+                    <div class="glass-card p-8 rounded-2xl shadow-sm border-t-4 border-emerald-600">
+                        <div class="text-center mb-8">
+                            <h3 class="text-xl font-bold uppercase">งบแสดงฐานะการเงิน</h3>
+                            <p class="text-sm text-slate-500">ณ วันปัจจุบัน</p>
+                        </div>
+                        <div class="space-y-4">
+                            <h5 class="font-bold border-b pb-1 text-emerald-600 uppercase text-xs">สินทรัพย์ (Assets)</h5>
+                            <div id="bal-asset-list" class="space-y-2"></div>
+                            <div class="flex justify-between font-bold pt-2 border-t text-sm">
+                                <span>รวมสินทรัพย์</span>
+                                <span id="bal-total-asset">0.00</span>
+                            </div>
+
+                            <h5 class="font-bold border-b pb-1 text-amber-600 uppercase text-xs mt-6">หนี้สินและส่วนของเจ้าของ (Liabilities & Equity)</h5>
+                            <div id="bal-lib-list" class="space-y-2"></div>
+                            <div id="bal-eq-list" class="space-y-2 mt-2"></div>
+                            <div class="flex justify-between font-bold pt-2 border-t text-sm">
+                                <span>รวมหนี้สินและส่วนของเจ้าของ</span>
+                                <span id="bal-total-lib-eq">0.00</span>
+                            </div>
+
+                            <div class="mt-10 p-4 border-2 border-dashed border-emerald-500 rounded-xl flex justify-between items-center" id="balance-warning-box">
+                                <span class="font-bold text-emerald-700">สถานะสมดุล</span>
+                                <span id="balance-status" class="font-bold text-emerald-600">สมดุล (Checked)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+</div>
+
+<script>
+    // Configuration & Initial State
+    const chartAccounts = [
+        { id: '101', name: 'เงินสด', category: 'Asset', normal: 'DR' },
+        { id: '102', name: 'ลูกหนี้การค้า', category: 'Asset', normal: 'DR' },
+        { id: '103', name: 'สินค้าคงเหลือ', category: 'Asset', normal: 'DR' },
+        { id: '104', name: 'อุปกรณ์สำนักงาน', category: 'Asset', normal: 'DR' },
+        { id: '201', name: 'เจ้าหนี้การค้า', category: 'Liability', normal: 'CR' },
+        { id: '202', name: 'เงินกู้ธนาคาร', category: 'Liability', normal: 'CR' },
+        { id: '301', name: 'ทุนเจ้าของ', category: 'Equity', normal: 'CR' },
+        { id: '302', name: 'ถอนใช้ส่วนตัว', category: 'Equity', normal: 'DR' },
+        { id: '401', name: 'รายได้จากการขาย', category: 'Revenue', normal: 'CR' },
+        { id: '402', name: 'รายได้ค่าบริการ', category: 'Revenue', normal: 'CR' },
+        { id: '501', name: 'ค่าเช่าสำนักงาน', category: 'Expense', normal: 'DR' },
+        { id: '502', name: 'เงินเดือนพนักงาน', category: 'Expense', normal: 'DR' },
+        { id: '503', name: 'ค่าใช้จ่ายจิปาถะ', category: 'Expense', normal: 'DR' }
+    ];
+
+    let journals = JSON.parse(localStorage.getItem('accu_journals')) || [];
+    let myChart = null;
+
+    function switchTab(tabId) {
+        // Hide all
+        ['dashboard', 'journal', 'trial-balance', 'financial-reports'].forEach(id => {
+            document.getElementById(`tab-${id}`).classList.add('hidden');
+            document.getElementById(`btn-${id}`).classList.remove('bg-slate-800', 'active-nav');
+        });
+
+        // Show selected
+        document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+        document.getElementById(`btn-${tabId}`).classList.add('bg-slate-800');
+        
+        // Update Title
+        const titles = {
+            'dashboard': 'แดชบอร์ดภาพรวม',
+            'journal': 'สมุดรายวันทั่วไป',
+            'trial-balance': 'งบทดลอง (Trial Balance)',
+            'financial-reports': 'งบการเงิน (Financial Statements)'
+        };
+        document.getElementById('page-title').innerText = titles[tabId];
+
+        if (tabId === 'dashboard') initChart();
+        if (tabId === 'trial-balance' || tabId === 'financial-reports') updateReports();
+    }
+
+    function addJournalRow() {
+        const container = document.getElementById('journal-rows');
+        const div = document.createElement('div');
+        div.className = "grid grid-cols-1 md:grid-cols-4 gap-4 items-end bg-slate-50 p-4 rounded-xl journal-row relative group";
+        
+        const accountOptions = chartAccounts.map(acc => `<option value="${acc.id}">${acc.id} - ${acc.name}</option>`).join('');
+        
+        div.innerHTML = `
+            <div class="md:col-span-2">
+                <label class="block text-xs font-medium text-slate-500 mb-1">ผังบัญชี</label>
+                <select class="account-select w-full p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none">
+                    ${accountOptions}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-500 mb-1">เดบิต (Dr.)</label>
+                <input type="number" step="0.01" class="dr-input w-full p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="0.00">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-500 mb-1">เครดิต (Cr.)</label>
+                <input type="number" step="0.01" class="cr-input w-full p-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="0.00">
+            </div>
+            <button type="button" onclick="this.parentElement.remove(); checkBalance();" class="absolute -right-2 -top-2 bg-red-100 text-red-500 rounded-full p-1 opacity-0 group-hover:opacity-100 transition">✕</button>
+        `;
+        container.appendChild(div);
+        attachInputListeners();
+    }
+
+    function attachInputListeners() {
+        document.querySelectorAll('.dr-input, .cr-input').forEach(input => {
+            input.addEventListener('input', (e) => {
+                const row = e.target.closest('.journal-row');
+                const dr = row.querySelector('.dr-input');
+                const cr = row.querySelector('.cr-input');
+                
+                // If Dr entered, clear Cr and vice versa (Standard entry style)
+                if (e.target === dr && dr.value > 0) cr.value = '';
+                if (e.target === cr && cr.value > 0) dr.value = '';
+                
+                checkBalance();
+            });
+        });
+    }
+
+    function checkBalance() {
+        let totalDr = 0;
+        let totalCr = 0;
+        
+        document.querySelectorAll('.dr-input').forEach(i => totalDr += Number(i.value || 0));
+        document.querySelectorAll('.cr-input').forEach(i => totalCr += Number(i.value || 0));
+        
+        const label = document.getElementById('balance-check');
+        const btn = document.getElementById('save-journal-btn');
+        
+        const isBalanced = (totalDr === totalCr && totalDr > 0);
+        
+        label.innerText = `สถานะ: Dr. ${totalDr.toLocaleString()} | Cr. ${totalCr.toLocaleString()}`;
+        label.className = isBalanced ? "font-bold text-emerald-600" : "font-bold text-red-500";
+        btn.disabled = !isBalanced;
+    }
+
+    document.getElementById('journal-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const date = document.getElementById('j-date').value;
+        const desc = document.getElementById('j-desc').value;
+        const entryId = Date.now().toString().slice(-6);
+        
+        const entryRows = [];
+        document.querySelectorAll('.journal-row').forEach(row => {
+            const accId = row.querySelector('.account-select').value;
+            const dr = Number(row.querySelector('.dr-input').value || 0);
+            const cr = Number(row.querySelector('.cr-input').value || 0);
+            
+            if (dr > 0 || cr > 0) {
+                entryRows.push({ accId, dr, cr });
+            }
+        });
+
+        journals.push({ id: entryId, date, desc, rows: entryRows });
+        saveData();
+        renderJournalHistory();
+        e.target.reset();
+        document.getElementById('journal-rows').innerHTML = '';
+        addJournalRow(); // Add back default row
+        checkBalance();
+        updateDashboardStats();
+    });
+
+    function calculateBalances() {
+        const balances = {};
+        chartAccounts.forEach(acc => balances[acc.id] = 0);
+
+        journals.forEach(j => {
+            j.rows.forEach(row => {
+                const acc = chartAccounts.find(a => a.id === row.accId);
+                if (acc.normal === 'DR') {
+                    balances[row.accId] += (row.dr - row.cr);
+                } else {
+                    balances[row.accId] += (row.cr - row.dr);
+                }
+            });
+        });
+
+        return balances;
+    }
+
+    function updateReports() {
+        const balances = calculateBalances();
+        const tbBody = document.getElementById('tb-body');
+        tbBody.innerHTML = '';
+        
+        let totalDr = 0;
+        let totalCr = 0;
+
+        document.getElementById('tb-date-display').innerText = new Date().toLocaleDateString('th-TH');
+
+        chartAccounts.forEach(acc => {
+            const val = balances[acc.id];
+            if (val === 0) return;
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="px-4 py-2 font-mono text-slate-500">${acc.id}</td>
+                <td class="px-4 py-2">${acc.name}</td>
+                <td class="px-4 py-2 text-right">${acc.normal === 'DR' ? val.toLocaleString(undefined, {minimumFractionDigits: 2}) : '-'}</td>
+                <td class="px-4 py-2 text-right">${acc.normal === 'CR' ? val.toLocaleString(undefined, {minimumFractionDigits: 2}) : '-'}</td>
+            `;
+            tbBody.appendChild(tr);
+
+            if (acc.normal === 'DR') totalDr += val;
+            else totalCr += val;
+        });
+
+        document.getElementById('tb-total-dr').innerText = totalDr.toLocaleString(undefined, {minimumFractionDigits: 2});
+        document.getElementById('tb-total-cr').innerText = totalCr.toLocaleString(undefined, {minimumFractionDigits: 2});
+
+        // Income Statement
+        let revTotal = 0;
+        let expTotal = 0;
+        const revContainer = document.getElementById('inc-rev-list');
+        const expContainer = document.getElementById('inc-exp-list');
+        revContainer.innerHTML = '';
+        expContainer.innerHTML = '';
+
+        chartAccounts.filter(a => a.category === 'Revenue').forEach(a => {
+            const v = balances[a.id];
+            if (v === 0) return;
+            revTotal += v;
+            revContainer.innerHTML += `<div class="flex justify-between text-sm"><span>${a.name}</span><span>${v.toLocaleString()}</span></div>`;
+        });
+
+        chartAccounts.filter(a => a.category === 'Expense').forEach(a => {
+            const v = balances[a.id];
+            if (v === 0) return;
+            expTotal += v;
+            expContainer.innerHTML += `<div class="flex justify-between text-sm"><span>${a.name}</span><span>${v.toLocaleString()}</span></div>`;
+        });
+
+        const netProfit = revTotal - expTotal;
+        document.getElementById('inc-total-rev').innerText = revTotal.toLocaleString();
+        document.getElementById('inc-total-exp').innerText = expTotal.toLocaleString();
+        document.getElementById('inc-net-profit').innerText = netProfit.toLocaleString();
+
+        // Balance Sheet
+        let assetTotal = 0;
+        const assetContainer = document.getElementById('bal-asset-list');
+        assetContainer.innerHTML = '';
+        chartAccounts.filter(a => a.category === 'Asset').forEach(a => {
+            const v = balances[a.id];
+            if (v === 0) return;
+            assetTotal += v;
+            assetContainer.innerHTML += `<div class="flex justify-between text-sm"><span>${a.name}</span><span>${v.toLocaleString()}</span></div>`;
+        });
+
+        let libTotal = 0;
+        const libContainer = document.getElementById('bal-lib-list');
+        libContainer.innerHTML = '';
+        chartAccounts.filter(a => a.category === 'Liability').forEach(a => {
+            const v = balances[a.id];
+            if (v === 0) return;
+            libTotal += v;
+            libContainer.innerHTML += `<div class="flex justify-between text-sm"><span>${a.name}</span><span>${v.toLocaleString()}</span></div>`;
+        });
+
+        let eqTotal = 0;
+        const eqContainer = document.getElementById('bal-eq-list');
+        eqContainer.innerHTML = '';
+        chartAccounts.filter(a => a.category === 'Equity').forEach(a => {
+            const v = balances[a.id];
+            if (v === 0) return;
+            eqTotal += v;
+            eqContainer.innerHTML += `<div class="flex justify-between text-sm"><span>${a.name}</span><span>${v.toLocaleString()}</span></div>`;
+        });
+        // Add current net profit to equity
+        eqTotal += netProfit;
+        eqContainer.innerHTML += `<div class="flex justify-between text-sm font-medium italic text-blue-600"><span>กำไร(ขาดทุน) สุทธิรอบนี้</span><span>${netProfit.toLocaleString()}</span></div>`;
+
+        const totalLibEq = libTotal + eqTotal;
+        document.getElementById('bal-total-asset').innerText = assetTotal.toLocaleString();
+        document.getElementById('bal-total-lib-eq').innerText = totalLibEq.toLocaleString();
+
+        // Check Balance Warning
+        const warning = document.getElementById('balance-warning-box');
+        const status = document.getElementById('balance-status');
+        if (Math.abs(assetTotal - totalLibEq) < 0.01) {
+            warning.className = "mt-10 p-4 bg-emerald-50 border-2 border-emerald-500 rounded-xl flex justify-between items-center";
+            status.innerText = "สมดุล (Checked)";
+            status.className = "font-bold text-emerald-600";
+        } else {
+            warning.className = "mt-10 p-4 bg-red-50 border-2 border-red-500 rounded-xl flex justify-between items-center";
+            status.innerText = "ไม่สมดุล (Diff: " + (assetTotal - totalLibEq).toFixed(2) + ")";
+            status.className = "font-bold text-red-600";
+        }
+    }
+
+    function initChart() {
+        const ctx = document.getElementById('mainChart').getContext('2d');
+        const balances = calculateBalances();
+        
+        let rev = 0;
+        let exp = 0;
+        chartAccounts.filter(a => a.category === 'Revenue').forEach(a => rev += balances[a.id]);
+        chartAccounts.filter(a => a.category === 'Expense').forEach(a => exp += balances[a.id]);
+
+        if (myChart) myChart.destroy();
+        
+        myChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['รายได้', 'ค่าใช้จ่าย'],
+                datasets: [{
+                    label: 'ยอดสะสม',
+                    data: [rev, exp],
+                    backgroundColor: ['#10b981', '#ef4444'],
+                    borderRadius: 12
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+    }
+
+    function renderJournalHistory() {
+        const container = document.getElementById('journal-history');
+        container.innerHTML = '';
+        
+        journals.slice().reverse().forEach((j, jIndex) => {
+            j.rows.forEach((row, rIndex) => {
+                const acc = chartAccounts.find(a => a.id === row.accId);
+                const tr = document.createElement('tr');
+                tr.className = "border-b border-slate-50 hover:bg-slate-50 transition";
+                tr.innerHTML = `
+                    <td class="px-4 py-3">${rIndex === 0 ? j.date : ''}</td>
+                    <td class="px-4 py-3 text-xs font-mono text-slate-400">${rIndex === 0 ? '#' + j.id : ''}</td>
+                    <td class="px-4 py-3 ${row.cr > 0 ? 'pl-8' : ''}">${acc.name}</td>
+                    <td class="px-4 py-3 text-right text-emerald-600">${row.dr > 0 ? row.dr.toLocaleString() : '-'}</td>
+                    <td class="px-4 py-3 text-right text-blue-600">${row.cr > 0 ? row.cr.toLocaleString() : '-'}</td>
+                    <td class="px-4 py-3 text-xs text-slate-500 italic">${rIndex === 0 ? j.desc : ''}</td>
+                    <td class="px-4 py-3">
+                        ${rIndex === 0 ? `<button onclick="deleteJournal('${j.id}')" class="text-red-400 hover:text-red-600">🗑️</button>` : ''}
+                    </td>
+                `;
+                container.appendChild(tr);
+            });
+        });
+
+        // Update recent transactions on dashboard
+        const recent = document.getElementById('recent-transactions-list');
+        recent.innerHTML = '';
+        journals.slice(-5).reverse().forEach(j => {
+            let total = j.rows.reduce((sum, r) => sum + r.dr, 0);
+            recent.innerHTML += `
+                <tr class="border-b border-slate-50">
+                    <td class="px-4 py-2 text-xs">${j.date}</td>
+                    <td class="px-4 py-2 text-xs font-medium">${j.desc}</td>
+                    <td class="px-4 py-2 text-right font-bold text-blue-600">฿${total.toLocaleString()}</td>
+                </tr>
+            `;
+        });
+    }
+
+    function updateDashboardStats() {
+        const balances = calculateBalances();
+        let assetTotal = 0;
+        let libTotal = 0;
+        let revTotal = 0;
+        let expTotal = 0;
+
+        chartAccounts.filter(a => a.category === 'Asset').forEach(a => assetTotal += balances[a.id]);
+        chartAccounts.filter(a => a.category === 'Liability').forEach(a => libTotal += balances[a.id]);
+        chartAccounts.filter(a => a.category === 'Revenue').forEach(a => revTotal += balances[a.id]);
+        chartAccounts.filter(a => a.category === 'Expense').forEach(a => expTotal += balances[a.id]);
+
+        document.getElementById('stat-assets').innerText = '฿' + assetTotal.toLocaleString();
+        document.getElementById('stat-liabilities').innerText = '฿' + libTotal.toLocaleString();
+        document.getElementById('stat-profit').innerText = '฿' + (revTotal - expTotal).toLocaleString();
+    }
+
+    function deleteJournal(id) {
+        journals = journals.filter(j => j.id !== id);
+        saveData();
+        renderJournalHistory();
+        updateDashboardStats();
+    }
+
+    function saveData() {
+        localStorage.setItem('accu_journals', JSON.stringify(journals));
+    }
+
+    function resetData() {
+        if(confirm('ต้องการล้างข้อมูลทั้งหมดใช่หรือไม่? ข้อมูลประวัติการบันทึกจะหายไปทั้งหมด')) {
+            journals = [];
+            saveData();
+            location.reload();
+        }
+    }
+
+    // Initial Load
+    window.onload = () => {
+        const selects = document.querySelectorAll('.account-select');
+        selects.forEach(s => {
+            chartAccounts.forEach(acc => {
+                const opt = document.createElement('option');
+                opt.value = acc.id;
+                opt.innerText = `${acc.id} - ${acc.name}`;
+                s.appendChild(opt);
+            });
+        });
+        
+        addJournalRow(); // Seed first row
+        renderJournalHistory();
+        updateDashboardStats();
+        initChart();
+        
+        // Auto-set today date
+        document.getElementById('j-date').valueAsDate = new Date();
+    };
+
+</script>
+</body>
+</html>
